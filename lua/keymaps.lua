@@ -1,5 +1,7 @@
 local key = vim.keymap.set
 
+key('n', '<leader>n', '<Cmd>setlocal relativenumber!<CR>', { desc = 'Toggle Relative Line Numbers' })
+
 -------------------------------------------------------------------------------
 -- 文件树 / Markdown / 搜索
 -------------------------------------------------------------------------------
@@ -57,6 +59,11 @@ key('n', '<leader>lr', function()
     require('compile').run({ love = true })
 end, { desc = '󰠫 Run LÖVE' })
 key('n', '<leader>gs', ':Neotree float git_status<CR>',     { desc = '󰊢 Git Status Float' })
+key('n', '<leader>gb', function()
+    require('bread.git_graph').open(require('project').current().root)
+end, { desc = 'Git Branch Graph' })
+key('n', '<leader>pi', function() require('project').init_menu() end, { desc = 'Initialize Project' })
+key('n', '<leader>pp', '<Cmd>LuaProjectInfo<CR>', { desc = 'Project Info' })
 
 -------------------------------------------------------------------------------
 -- 缩进

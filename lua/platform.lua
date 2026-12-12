@@ -1,4 +1,5 @@
 local M = { windows = vim.fn.has('win32') == 1 }
+M.light = vim.env.BREAD_PROFILE == 'luau'
 
 function M.find(names)
     for _, name in ipairs(names) do

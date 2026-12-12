@@ -1,0 +1,28 @@
+{
+  "packages": [
+    "neovim@latest",
+    "git@latest",
+    "curl@latest",
+    "gnutar@latest",
+    "gzip@latest",
+    "unzip@latest",
+    "ripgrep@latest",
+    "fd@latest",
+    "gcc@latest",
+    "tree-sitter@latest",
+    "rojo@7.7.1",
+    "wally@0.3.2"
+  ],
+  "env": {
+    "BREAD_NVIM_ROOT": "$PWD/.devbox/nvim"
+  },
+  "shell": {
+    "init_hook": [
+      "bread_config=\"$BREAD_NVIM_ROOT/config/bread-nvim\"",
+      "if [ ! -e \"$bread_config\" ] && [ ! -L \"$bread_config\" ]; then GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch main https://github.com/Xorice/nvim-config.git \"$bread_config\" || echo 'Neovim 配置下载失败，请检查 GitHub 连接后重新进入 devbox shell。' >&2; fi",
+      "if [ ! -f \"$bread_config/init.lua\" ]; then echo \"未找到 $bread_config/init.lua，已有目录不会被覆盖。\" >&2; elif ! grep -q BREAD_PROFILE \"$bread_config/lua/platform.lua\" 2>/dev/null; then echo \"$bread_config 尚不支持精简模式，已暂停自动安装。请在新版发布后更新配置。\" >&2; fi",
+      "unset bread_config",
+      "nvim() (\n  root=\"${BREAD_NVIM_ROOT:?Devbox 项目目录未设置}\"\n  if [ ! -f \"$root/config/bread-nvim/init.lua\" ]; then echo \"项目配置不可用，请检查 $root/config/bread-nvim 并重新进入 devbox shell。\" >&2; exit 1; fi\n  export XDG_CONFIG_HOME=\"$root/config\"\n  export XDG_STATE_HOME=\"$root/state\" XDG_CACHE_HOME=\"$root/cache\"\n  export NVIM_APPNAME=bread-nvim BREAD_PROFILE=luau NVIM_NO_BOOTSTRAP=1 NVIM_NO_AI=1\n  if ! grep -q BREAD_PROFILE \"$XDG_CONFIG_HOME/$NVIM_APPNAME/lua/platform.lua\" 2>/dev/null; then export NVIM_NO_INSTALL=1; fi\n  exec nvim \"$@\"\n)"
+    ]
+  }
+}

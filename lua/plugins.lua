@@ -7,12 +7,17 @@ local groups = {
     telescope = { 'telescope.nvim' },
 }
 local deferred, loaded = {}, {}
+local optional = {}
 for _, names in pairs(groups) do
     for _, name in ipairs(names) do deferred[name] = true end
 end
 
 function M.load(group)
     if loaded[group] then return end
+    if optional[group] then
+        vim.pack.add(optional[group], { confirm = false, load = false })
+        optional[group] = nil
+    end
     for _, name in ipairs(groups[group] or {}) do
         vim.cmd.packadd(name)
         checkpoint()
@@ -22,7 +27,7 @@ function M.load(group)
 end
 
 require('bootstrap').repair_telescope()
-vim.pack.add({
+local specs = {
     -- 核心：语法、外观、图标
     { src = "https://github.com/nvim-treesitter/nvim-treesitter" },
     { src = "https://github.com/boonyarit-iamsaard/dark-2026.nvim" },
@@ -65,7 +70,19 @@ vim.pack.add({
     -- AI 补全
     { src = "https://github.com/Exafunction/codeium.nvim" },
     { src = "https://github.com/saghen/blink.compat" },
-}, { confirm = false, load = function(plugin)
+}
+if require('platform').light then
+    optional.debugger = {}
+    specs = vim.tbl_filter(function(spec)
+        local name = vim.fs.basename(spec.src)
+        if vim.tbl_contains(groups.debugger, name) then
+            table.insert(optional.debugger, spec)
+            return false
+        end
+        return name ~= 'codeium.nvim' and name ~= 'blink.compat'
+    end, specs)
+end
+vim.pack.add(specs, { confirm = false, load = function(plugin)
     if not deferred[plugin.spec.name] then
         -- After UIEnter, Neovim's automatic plugin/ script pass has already run.
         vim.cmd((vim.v.vim_did_enter == 1 and 'packadd ' or 'packadd! ') .. plugin.spec.name)

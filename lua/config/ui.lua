@@ -25,6 +25,10 @@ checkpoint()
 
 -- Which-key
 require("which-key").setup { preset = "helix" }
+require('which-key').add({
+    { '<leader>p', group = 'Project' },
+    { '<leader>g', group = 'Git' },
+})
 checkpoint()
 
 -- 状态栏

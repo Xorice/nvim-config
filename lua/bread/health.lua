@@ -20,6 +20,10 @@ function M.check()
         if ok and loaded then health.ok(lang .. ' parser 可用')
         else health.warn(lang .. ' parser 不可用', '运行 :InstallTools') end
     end
+    if require('platform').light then
+        health.info('Luau 精简模式，系统工具由 Devbox 提供。运行 :DepsInfo 查看安装状态。')
+        return
+    end
     if vim.fn.executable('rojo') == 0 then health.info('可选：Rojo 未安装；Luau 保留语言服务，自动 sourcemap 已关闭') end
     if not require('platform').find({ 'lovec', 'love' }) then health.info('可选：LÖVE 未安装；运行游戏需要另行安装') end
     health.info('终端图标需要选择 Nerd Font；AI 首次使用运行 :Codeium Auth')

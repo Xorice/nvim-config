@@ -3,6 +3,12 @@ local platform = require('platform')
 
 function M.missing(deep)
     local missing = {}
+    if platform.light then
+        for _, tool in ipairs({ 'git', 'curl', 'tar', 'gzip', 'unzip', 'rg', 'fd', 'cc', 'rojo' }) do
+            if vim.fn.executable(tool) == 0 then table.insert(missing, tool) end
+        end
+        return missing
+    end
     local cache_path = vim.fs.joinpath(vim.fn.stdpath('state'), 'bread-system-tools.json')
     local fingerprint = vim.fn.sha256((vim.env.PATH or '') .. '\n' .. (vim.env.PATHEXT or ''))
     local ok, value = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(cache_path), '\n')) end)
@@ -42,6 +48,10 @@ function M.missing(deep)
 end
 
 function M.install()
+    if platform.light then
+        vim.notify('Luau 精简模式由环境提供系统工具，请运行 devbox install 并重新进入 devbox shell。')
+        return
+    end
     if M.running then return end
     local script = vim.fs.joinpath(vim.fn.stdpath('config'), 'scripts', platform.windows and 'bootstrap.ps1' or 'bootstrap.sh')
     local command = platform.windows
@@ -92,7 +102,7 @@ function M.setup()
         return false
     end
     local missing = M.missing()
-    if #missing > 0 and vim.env.NVIM_NO_BOOTSTRAP ~= '1' and #vim.api.nvim_list_uis() > 0 then
+    if #missing > 0 and not platform.light and vim.env.NVIM_NO_BOOTSTRAP ~= '1' and #vim.api.nvim_list_uis() > 0 then
         local marker = vim.fs.joinpath(vim.fn.stdpath('state'), 'bread-bootstrap-attempted')
         if vim.fn.filereadable(marker) == 0 then
             vim.fn.mkdir(vim.fn.stdpath('state'), 'p')

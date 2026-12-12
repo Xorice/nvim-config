@@ -238,9 +238,48 @@ end
 
 local kinds = { 'lua', 'love', 'luau', 'roblox' }
 
-function M.init(kind)
+function M.current()
+    if vim.bo.filetype == 'neo-tree' then
+        local state = require('neo-tree.sources.manager').get_state('filesystem')
+        return M.detect(state.path or vim.fn.getcwd())
+    end
+    if vim.bo.buftype ~= '' then return M.detect(vim.fn.getcwd()) end
+    return M.detect()
+end
+
+function M.init_menu()
+    local project = M.current()
+    local options = {
+        { 'roblox', 'Roblox / Rojo   .luaurc' },
+        { 'devbox', 'Devbox / Luau   devbox.json' },
+        { 'luau', 'Luau            .luaurc' },
+        { 'lua', 'Lua             .luarc.json' },
+        { 'love', 'LÖVE            .luarc.json' },
+    }
+    vim.ui.select(options, {
+        prompt = '初始化项目  ' .. project.root,
+        format_item = function(item) return item[2] end,
+    }, function(item)
+        if not item then return end
+        if item[1] == 'devbox' then
+            local src = vim.fs.joinpath(vim.fn.stdpath('config'), 'devbox.json')
+            local dest = vim.fs.joinpath(project.root, 'devbox.json')
+            local ok, err, code = vim.uv.fs_copyfile(src, dest, { excl = true })
+            if not ok then
+                vim.notify(code == 'EEXIST' and '配置已存在，不会覆盖 ' .. dest or tostring(err), vim.log.levels.WARN)
+                return
+            end
+            vim.notify('已创建 ' .. dest .. '，请在项目根目录运行 devbox shell。')
+            return
+        end
+        local ok, err = pcall(M.init, item[1], project)
+        if not ok then vim.notify(tostring(err), vim.log.levels.WARN) end
+    end)
+end
+
+function M.init(kind, project)
     assert(vim.tbl_contains(kinds, kind), '用法: :LuaProjectInit lua|love|luau|roblox')
-    local project = M.detect()
+    project = project or M.current()
     assert(project.kind ~= 'nvim', 'Neovim 配置无需初始化项目类型。')
     assert(kind ~= 'roblox' or project.rojo, '请先使用 Rojo 创建项目；此命令只配置语言检查规则。')
     local name = (kind == 'luau' or kind == 'roblox') and '.luaurc' or '.luarc.json'
@@ -300,7 +339,7 @@ function M.setup()
         M.refresh(project.root)
     end, { nargs = 1, complete = function() return { 'auto', 'lua', 'love', 'luau', 'roblox' } end,
         desc = '临时切换当前项目环境（仅本次会话）' })
-    vim.api.nvim_create_user_command('LuaProjectInfo', function() vim.notify(vim.inspect(M.detect())) end,
+    vim.api.nvim_create_user_command('LuaProjectInfo', function() vim.notify(vim.inspect(M.current())) end,
         { desc = '查看 Lua 项目环境、根目录和入口' })
 end
 

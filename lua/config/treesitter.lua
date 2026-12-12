@@ -2,6 +2,7 @@ local treesitter = require('nvim-treesitter')
 local dependencies = require('dependencies')
 local platform = require('platform')
 local progress = require('bread.install_progress')
+local info = require('bread.deps_info')
 
 -- Windows CLI builds default to MSVC even when only GCC/Clang is installed.
 -- Pass our available compiler to tree-sitter, keeping an explicit user choice.
@@ -27,6 +28,7 @@ vim.api.nvim_create_autocmd('FileType', {
 local installing = false
 local function install_parsers()
     if installing then return end
+    info.clear('Tree-sitter')
     dependencies.parsers_ready = false
     local installed = treesitter.get_installed('parsers')
     if vim.iter(dependencies.parsers):all(function(lang) return vim.tbl_contains(installed, lang) end) then
@@ -37,7 +39,7 @@ local function install_parsers()
     progress.begin('parsers', 'Parsers', #dependencies.parsers)
     if vim.fn.executable('tree-sitter') == 0 or not platform.find({ 'gcc', 'clang', 'cc', 'cl' }) then
         progress.finish('parsers', 1)
-        vim.notify('缺少 Tree-sitter CLI 或 C 编译器；运行 :BootstrapDeps 和 :InstallTools 重试。', vim.log.levels.WARN)
+        info.fail('Tree-sitter', '缺少 Tree-sitter CLI 或 C 编译器', '运行 :BootstrapDeps 和 :InstallTools 重试。')
         return
     end
     local function report()
@@ -64,16 +66,10 @@ local function install_parsers()
             installing = false
             local missing = report()
             progress.finish('parsers', (err or success == false) and math.max(1, #missing) or #missing)
-            if err or success == false then
-                vim.notify('语法解析器安装失败: ' .. tostring(err) .. '\n运行 :InstallTools 重试。', vim.log.levels.ERROR)
+            if err or success == false or #missing > 0 then
+                info.fail('Tree-sitter', err or '解析器安装未完成', '待检查 ' .. table.concat(missing, ', ')
+                    .. '。运行 :messages 查看编译输出，:InstallTools 重试。')
                 return
-            end
-            local installed = treesitter.get_installed('parsers')
-            for _, lang in ipairs(dependencies.parsers) do
-                if not vim.tbl_contains(installed, lang) then
-                    vim.notify(lang .. ' 解析器安装未完成；运行 :InstallTools 重试。', vim.log.levels.WARN)
-                    return
-                end
             end
             dependencies.parsers_ready = true
             for _, buf in ipairs(vim.api.nvim_list_bufs()) do

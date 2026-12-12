@@ -21,9 +21,9 @@ for _, name in ipairs({ 'alpha', 'beta', 'gamma' }) do
         assert(callback == self.listeners[event], 'installation listener was not removed')
         self.listeners[event] = nil
     end
-    function package:emit(event)
+    function package:emit(event, reason)
         self.installing = false
-        assert(self.listeners[event], 'missing installation listener')()
+        assert(self.listeners[event], 'missing installation listener')(reason)
     end
     packages[name] = package
 end
@@ -58,8 +58,9 @@ local function check()
     wait_for(function() return packages.gamma.installing end)
     packages.alpha:emit('install:success')
     wait_for(function() return progress.status():find('Tools 1/3', 1, true) end)
-    packages.beta:emit('install:failed')
+    packages.beta:emit('install:failed', 'Could not resolve host github.com')
     wait_for(function() return progress.status():find('1 failed', 1, true) end)
+    assert(messages[#messages]:find('DNS') and messages[#messages]:find('github.com'))
     packages.gamma:emit('install:success')
     wait_for(function() return completed and not dependencies.running end)
     assert(progress.status() == 'Deps: 1 failed', 'failure was shown as success')

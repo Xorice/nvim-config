@@ -3,6 +3,8 @@ require("dark-2026").setup({
     transparent = true,
     on_highlights = function(hl, p)
         hl.LineNr = { fg = "#858889" }
+        hl.LineNrAbove = { link = "LineNr" }
+        hl.LineNrBelow = { link = "LineNr" }
         hl.CursorLineNr = { fg = p.fg, bold = true }
         hl.CodeiumSuggestion = { fg = p.fg_disabled, italic = true }
         hl.SnacksIndent = { fg = '#30343b' }

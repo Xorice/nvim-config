@@ -101,6 +101,18 @@ NVIM_NO_INSTALL=1 NVIM_NO_BOOTSTRAP=1 NVIM_NO_AI=1 nvim --headless '+luafile scr
 
 这三个环境变量分别禁用语言工具自动下载、系统依赖自动安装和 AI；正常使用无需设置。Windows 已实际运行验证；Linux 安装脚本仍需要在对应发行版上验证。
 
+### 安装失败时
+
+先运行 `:DepsInfo` 查看当前模式、缺失工具、解析器和本次安装错误，按 `q` 关闭。插件加载失败时也能运行这个命令。重启后用 `:MasonLog` 查看 Mason 历史日志。
+
+| 失败位置 | 处理方法 |
+| --- | --- |
+| 系统依赖 | 完整模式运行 `:BootstrapDeps`，精简模式在仓库里运行 `devbox install` 后重新进入 `devbox shell` |
+| 插件下载 | 用 `:messages` 找到失败的 Git 地址，检查 DNS、代理或证书后重启 |
+| Mason 索引或工具 | 用 `:MasonLog` 找到失败的请求，修复后运行 `:InstallTools`。主动更新失败可用 `:UpdateTools` 重试 |
+| Tree-sitter | 检查 `tree-sitter --version` 和 `cc --version`，查看 `:messages` 中的编译输出，再运行 `:InstallTools` |
+| Rojo | 在项目根目录执行 `rojo --version`，确认项目映射的目录存在。有 `wally.toml` 且缺少包目录时运行 `wally install` |
+
 ## ⌨️ 按键绑定
 
 **Leader**: `,`
@@ -110,10 +122,14 @@ NVIM_NO_INSTALL=1 NVIM_NO_BOOTSTRAP=1 NVIM_NO_AI=1 nvim --headless '+luafile scr
 | 按键 | 功能 |
 |------|------|
 | `,e` | 切换文件树 (Neo-tree) |
+| `,n` | 切换当前窗口的相对行号，光标所在行保留绝对行号 |
 | `Ctrl+P` | 模糊查找文件 (Telescope) |
 | `,fg` | 项目全文搜索 |
 | `,fw` | 在项目中搜索光标处的单词 |
 | `,gs` | 浮动显示 Git 状态 |
+| `,gb` | 查看 Git 分支图，回车查看提交说明和文件改动统计，按 `q` 或 Esc 返回 |
+| `,pi` | 打开初始化菜单，选择 Roblox、Devbox、独立 Luau、Lua 或 LÖVE |
+| `,pp` | 查看当前项目类型、根目录和入口 |
 | `,m` | 切换 Markdown 预览 |
 
 ### 编译 & 调试
@@ -180,7 +196,11 @@ NVIM_NO_INSTALL=1 NVIM_NO_BOOTSTRAP=1 NVIM_NO_AI=1 nvim --headless '+luafile scr
 
 外部 agent 保存文件后，当前 Nightly 通过原生文件监听自动重载已打开且没有未保存修改的 buffer，无需切换窗口或安装插件。若 Neovim 内也有未保存修改，会保留编辑内容并提示冲突；此时先比较两边内容，确认后再选择保存或重新读取。必要时可用 `:checktime` 手动检查外部改动。
 
+分支图显示本地 Git 已知的各分支和标签，最多展示最近 300 条提交。用 `/` 搜索，`n` 跳到下一处。预览不会联网、切换分支或修改工作区。
+
 ## Lua / LÖVE / Roblox 项目环境
+
+在文件树或项目文件中按 `,pi`，核对菜单上显示的根目录后选择要创建的配置。语言选项复用 `:LuaProjectInit`，Roblox 需要已有 Rojo 工程。Devbox 选项单独复制 Luau 精简模板，已有配置会保留。需要两份配置时可分别选择。
 
 状态栏显示当前 Lua 文件使用的 `lua`、`love`、`roblox`、`luau` 或 `nvim` 环境。`:LuaProjectInfo` 查看项目根目录、LÖVE 入口和 Rojo 配置路径。按项目使用语言服务，不把 `vim`、`love`、Roblox 全局变量混在同一环境里。
 
@@ -214,6 +234,12 @@ Luau 使用可取消的拉取式诊断，避免在处理每次文本改动时同
 Roblox API 定义和文档由 `luau-lsp.nvim` 下载、共享并更新缓存。Rojo sourcemap 在 Roblox 语言服务连接后自动维护，以项目根目录运行，因此兼容 Rokit 等项目工具链。启动时先保留 Roblox API 提示，后台生成并校验首份映射后才启用实例路径提示，避免读取尚未生成的文件。缓存映射内容发生变化时会主动刷新实例提示，支持新建、删除和重命名模块。每个项目复用一个监听进程，文件写到 `stdpath('cache')/bread/sourcemaps/`；关闭该项目最后一个脚本或退出 Neovim 时停止监听、释放文件监听及防抖计时器，并删除本次映射。监听错误输出仅保留最后 8 KiB；30 秒内未生成有效映射会停止监听并提示原因。强制终止后留下的映射会在下次启动时按所属进程是否存在清理。
 
 Rojo 的 `serve/build` 仍在外部终端操作，编辑器不启动 Studio 桥接。没有安装项目的 Rojo 工具时仍有 Roblox API 提示，实例树和项目路径提示需要可用的 sourcemap。验证 `project-smoke.lua` 需要 LÖVE 和项目可用的 Rojo（测试项目使用 Rokit 的 `rojo-rbx/rojo@7.7.1`）。
+
+### Luau 新语法与路径别名
+
+两种模式都启用条件绑定语法和分析，支持 `if const`。旧版 Tree-sitter 可能仍会把 `const` 解析成错误节点，配置为这种情况补充了关键字高亮。诊断和跳转由 luau-lsp 提供。
+
+EternalNight 将同一份 `src/alias.luau` 挂载为多个脚本树的 `.config`。配置读取 `aliases = {` 之后每行一条的静态映射，例如 `Shared = "@game/ReplicatedStorage/Shared",`，再用 Rojo 树中对应节点的 `$path` 生成缓存。项目模块不会被执行。不同子树使用不同配置、动态计算的别名和没有直接 `$path` 的目标不做转换。修改映射后重启 Neovim。
 
 ## 🔧 支持的语言
 

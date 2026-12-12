@@ -34,6 +34,27 @@ nvim
 
 终端请使用 Nerd Font 显示图标。AI 首次使用运行 `:Codeium Auth` 登录；LÖVE 和 Rojo 按项目需要自行安装并加入 PATH。
 
+## Linux 上用 Devbox 开发 Roblox
+
+项目已包含 [Devbox 配置](devbox.json) 时，新设备只需安装 [Devbox](https://www.jetify.com/docs/devbox/configuration)，在游戏仓库根目录执行以下命令。其他项目可用 `,pi` 创建模板，已有 Devbox 配置时手动合并包、环境变量和启动钩子。
+
+```sh
+devbox shell
+# 首次进入有 wally.toml 的项目时安装项目依赖
+wally install
+nvim .
+```
+
+首次进入时从 `Xorice/nvim-config` 的 `main` 分支浅克隆配置到项目的 `.devbox/nvim/config/bread-nvim`。已有目录不会被覆盖或自动更新。每个项目独立保存配置、历史记录和运行缓存，后两者分别位于 `.devbox/nvim/state/` 和 `.devbox/nvim/cache/`。
+
+插件、解析器、Mason 工具和 Roblox API 定义共享 `${XDG_DATA_HOME:-$HOME/.local/share}/bread-nvim/`。首次安装需要联网，后续项目复用已有依赖。共享项目应保持插件锁文件一致，升级依赖会影响其他项目。旧的 `.devbox/nvim/data/` 保留在原处，不会自动迁移或删除。
+
+在 Devbox 的 Bash 或 sh 中直接运行 `nvim`。启动函数只给编辑器及其子进程设置环境，Shell 中单独执行的 Git 沿用原配置。用 `type nvim` 检查函数是否生效，直接调用二进制路径会绕过它。
+
+在项目根目录运行 `git -C .devbox/nvim/config/bread-nvim pull --ff-only` 更新配置。旧版配置缺少精简模式时会暂停自动安装。请将 `/.devbox/` 加入项目的 `.gitignore`，清理目录前备份本地修改和撤销历史。示例使用 Rojo 7.7.1 和 Wally 0.3.2，首次解析后可将 `devbox.lock` 随项目提交。
+
+`BREAD_PROFILE=luau` 启用精简模式。仅自动安装 Luau 解析器，优先复用 PATH 中的 Tree-sitter CLI 和 luau-lsp 1.70.1 以上版本（含 1.70.1）。缺失时由 Mason 补装。精简模式跳过系统安装脚本、AI 和其他语言工具，调试插件首次使用时下载。退出 Devbox 后默认恢复完整模式。
+
 ## 常用操作
 
 **Leader 为 `,`**。
@@ -41,6 +62,7 @@ nvim
 | 按键 | 功能 |
 | --- | --- |
 | `,e` | 切换文件树 |
+| `,n` | 切换当前窗口的相对行号 |
 | `Ctrl+P` | 查找项目文件 |
 | `,fg` / `,fw` | 项目全文搜索 / 搜索当前单词 |
 | `Ctrl+S` | 保存 |
@@ -54,7 +76,9 @@ nvim
 | `,r` / `,b` | 开始或继续调试 / 切换断点 |
 | `,di` / `,do` | 调试进入 / 步过 |
 | `,du` / `,dq` | 切换调试界面 / 结束调试 |
-| `,gs` / `,m` | Git 状态 / Markdown 预览 |
+| `,pi` / `,pp` | 初始化项目菜单 / 查看项目环境 |
+| `,gb` / `,gs` | Git 分支图 / Git 状态 |
+| `,m` | Markdown 预览 |
 | `zR` / `zM` | 展开 / 折叠全部 |
 
 Lua 项目通常自动识别，`:LuaProjectInfo` 查看当前环境。需要初始化时使用 `:LuaProjectInit love` 等命令，支持 `lua`、`love`、`luau`、`roblox`；已有配置不会覆盖。Roblox 代码在 Studio 中运行，编辑器负责提示与 sourcemap。
@@ -62,6 +86,7 @@ Lua 项目通常自动识别，`:LuaProjectInfo` 查看当前环境。需要初�
 ## 检查与维护
 
 ```vim
+:DepsInfo
 :checkhealth bread
 :BootstrapDeps
 :InstallTools

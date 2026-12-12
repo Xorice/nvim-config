@@ -1,6 +1,6 @@
 local sources = { "lsp", "path", "snippets", "buffer" }
 -- Codeium uses gzip even on Windows. Basic completion remains available without it.
-vim.g.bread_codeium_enabled = vim.env.NVIM_NO_AI ~= '1'
+vim.g.bread_codeium_enabled = not require('platform').light and vim.env.NVIM_NO_AI ~= '1'
     and vim.fn.executable('gzip') == 1 and vim.fn.executable('curl') == 1
 if vim.g.bread_codeium_enabled then
     -- Plenary's mixed-separator log path can fail to create this on Windows.

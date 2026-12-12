@@ -1,5 +1,7 @@
 local M = {}
 local maps = {}
+local leaving = false
+local syntax_flags = { LuauExperimentalIfLocalSyntax = 'true', LuauExperimentalIfLocalAnalysis = 'true' }
 local project = require('project')
 local map_dir = vim.fs.joinpath(vim.fn.stdpath('cache'), 'bread', 'sourcemaps')
 
@@ -27,16 +29,24 @@ function M.stop_sourcemap(root, client_id)
     if not map or (client_id and map.client_id ~= client_id) then return end
     maps[root] = nil
     close_map_handles(map)
-    enable_sourcemap(vim.lsp.get_client_by_id(map.client_id), false)
+    if not leaving then enable_sourcemap(vim.lsp.get_client_by_id(map.client_id), false) end
     if not map.job:is_closing() then
         if require('platform').windows then
             -- Rokit is a shim which spawns Rojo; terminate its owned tree too.
             vim.system({ 'taskkill', '/PID', tostring(map.job.pid), '/T', '/F' },
                 { stdout = false, stderr = false }):wait(2000)
-        else vim.uv.kill(-map.job.pid, 15) end
-        map.job:kill(15)
+            map.job:kill(15)
+        else
+            -- detach creates a private process group. A shim can exit while
+            -- its child still holds stderr open or ignores SIGTERM.
+            local group = -map.job.pid
+            if not vim.uv.kill(group, 15) then map.job:kill(15) end
+            if not vim.wait(350, function() return not vim.uv.kill(group, 0) end, 20) then
+                vim.uv.kill(group, 9)
+            end
+        end
     end
-    map.job:wait(2000)
+    map.job:wait(require('platform').windows and 2000 or 500)
     vim.uv.fs_unlink(map.path)
 end
 
@@ -91,6 +101,7 @@ local function watch_sourcemap(client, root, map)
 end
 
 local function start_sourcemap(client)
+    if leaving then return end
     local info = project.detect(client.config.root_dir)
     if not info.rojo then return end
     if maps[info.root] then
@@ -235,7 +246,8 @@ function M.setup(caps)
         end,
     })
     vim.api.nvim_create_autocmd('VimLeavePre', { group = group, callback = function()
-        for root in pairs(maps) do M.stop_sourcemap(root) end
+        leaving = true
+        for _, root in ipairs(vim.tbl_keys(maps)) do M.stop_sourcemap(root) end
     end })
     vim.api.nvim_create_autocmd('FileType', { group = group, pattern = 'luau', once = true,
         callback = function() M.setup_luau(caps) end })
@@ -247,7 +259,7 @@ end
 function M.setup_luau(caps)
     if M.luau_configured then return end
     M.luau_configured = true
-    local luau = vim.fs.joinpath(vim.fn.stdpath('data'), 'mason', 'packages', 'luau-lsp',
+    local luau = require('dependencies').luau or vim.fs.joinpath(vim.fn.stdpath('data'), 'mason', 'packages', 'luau-lsp',
         require('platform').windows and 'luau-lsp.exe' or 'luau-lsp')
     if vim.fn.executable(luau) ~= 1 then luau = 'luau-lsp' end
 
@@ -258,7 +270,8 @@ function M.setup_luau(caps)
         sourcemap = { autogenerate = false },
         plugin = { enabled = false },
         server = { path = luau },
-        fflags = { enable_new_solver = true, enable_by_default = false, sync = true },
+        fflags = { enable_new_solver = true, enable_by_default = false,
+            sync = not require('platform').light, override = syntax_flags },
     })
     vim.lsp.config('luau-lsp', {
         capabilities = vim.tbl_deep_extend('force', caps, {
@@ -270,7 +283,26 @@ function M.setup_luau(caps)
         on_init = init_luau_diagnostics,
         root_dir = function(buf, on_dir)
             local info = project.for_buffer(buf)
-            if info.kind == 'roblox' then project.select_rojo(info, function() on_dir(info.root) end) end
+            if info.kind ~= 'roblox' then return end
+            project.select_rojo(info, function()
+                if not vim.api.nvim_buf_is_loaded(buf) then return end
+                for _, client in ipairs(vim.lsp.get_clients({ name = 'luau-lsp', _uninitialized = true })) do
+                    if client.config.root_dir == info.root and not client:is_stopped() then return on_dir(info.root) end
+                end
+                local selected = #info.project_files > 1 and project.detect(info.root) or info
+                local base = require('bread.aliases').base(selected)
+                if not base then return on_dir(info.root) end
+                -- The plugin provides one global command after downloading
+                -- definitions. Copy it so concurrent roots keep separate aliases.
+                local config = vim.deepcopy(vim.lsp.config['luau-lsp'])
+                config.name, config.root_dir = 'luau-lsp', info.root
+                table.insert(config.cmd, '--base-luaurc=' .. base)
+                vim.schedule(function()
+                    if not leaving and vim.api.nvim_buf_is_loaded(buf) then
+                        vim.lsp.start(config, { bufnr = buf })
+                    end
+                end)
+            end)
         end,
         settings = { ['luau-lsp'] = {
             diagnostics = { strictDatamodelTypes = false },
@@ -300,7 +332,7 @@ function M.setup_luau(caps)
     vim.lsp.config('luau_standard', {
         cmd = { luau, 'lsp', '--no-flags-enabled' },
         filetypes = { 'luau' }, capabilities = caps,
-        init_options = { fflags = { LuauSolverV2 = 'true' } },
+        init_options = { fflags = vim.tbl_extend('force', syntax_flags, { LuauSolverV2 = 'true' }) },
         settings = { ['luau-lsp'] = { platform = { type = 'standard' } } },
         on_init = init_luau_diagnostics,
         root_dir = function(buf, on_dir)
