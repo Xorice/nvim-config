@@ -11,9 +11,13 @@ end
 
 local function enable_sourcemap(client, enabled)
     if not client or client:is_stopped() then return end
-    local settings = client.settings['luau-lsp'].sourcemap
-    if settings.enabled == enabled then return end
-    settings.enabled = enabled
+    local settings = client.settings['luau-lsp']
+    if settings.sourcemap.enabled == enabled and not client.config.defer_index then return end
+    settings.sourcemap.enabled = enabled
+    if client.config.defer_index then
+        settings.index.enabled = true
+        client.config.defer_index = nil
+    end
     client:notify('workspace/didChangeConfiguration', { settings = client.settings })
 end
 
@@ -140,7 +144,10 @@ local function start_sourcemap(client)
         local map = { job = job, path = path, client_id = client.id }
         maps[info.root] = map
         watch_sourcemap(client, info.root, map)
-    else vim.notify('无法生成 Rojo sourcemap: ' .. tostring(err), vim.log.levels.WARN) end
+    else
+        enable_sourcemap(client, false)
+        vim.notify('无法生成 Rojo sourcemap: ' .. tostring(err), vim.log.levels.WARN)
+    end
 end
 
 local function lua_settings(info)
@@ -285,23 +292,7 @@ function M.setup_luau(caps)
             local info = project.for_buffer(buf)
             if info.kind ~= 'roblox' then return end
             project.select_rojo(info, function()
-                if not vim.api.nvim_buf_is_loaded(buf) then return end
-                for _, client in ipairs(vim.lsp.get_clients({ name = 'luau-lsp', _uninitialized = true })) do
-                    if client.config.root_dir == info.root and not client:is_stopped() then return on_dir(info.root) end
-                end
-                local selected = #info.project_files > 1 and project.detect(info.root) or info
-                local base = require('bread.aliases').base(selected)
-                if not base then return on_dir(info.root) end
-                -- The plugin provides one global command after downloading
-                -- definitions. Copy it so concurrent roots keep separate aliases.
-                local config = vim.deepcopy(vim.lsp.config['luau-lsp'])
-                config.name, config.root_dir = 'luau-lsp', info.root
-                table.insert(config.cmd, '--base-luaurc=' .. base)
-                vim.schedule(function()
-                    if not leaving and vim.api.nvim_buf_is_loaded(buf) then
-                        vim.lsp.start(config, { bufnr = buf })
-                    end
-                end)
+                if not leaving and vim.api.nvim_buf_is_loaded(buf) then on_dir(info.root) end
             end)
         end,
         settings = { ['luau-lsp'] = {
@@ -310,11 +301,33 @@ function M.setup_luau(caps)
         } },
         before_init = function(_, config)
             local info = project.detect(config.root_dir)
+            -- Generated copies can exhaust the index before src is reached.
+            local ignore = vim.fs.joinpath(info.root, '.gitignore')
+            if vim.fn.filereadable(ignore) == 1 then
+                for _, line in ipairs(vim.fn.readfile(ignore)) do
+                    if line:match('^/?build/%s*$') then
+                        local settings = config.settings['luau-lsp']
+                        settings.ignoreGlobs = settings.ignoreGlobs or {}
+                        table.insert(settings.ignoreGlobs, 'build/**')
+                        -- Each configuration change walks the entire workspace, even
+                        -- ignored directories. Index once after Rojo starts or fails.
+                        settings.index = settings.index or {}
+                        if settings.index.enabled ~= false and vim.fn.executable('rojo') == 1 then
+                            config.defer_index = true
+                            settings.index.enabled = false
+                        end
+                        break
+                    end
+                end
+            end
+            local path = map_path(info.root)
             config.settings['luau-lsp'].sourcemap = {
                 -- Rojo starts on attach; enable only after its first valid output.
                 enabled = false,
                 autogenerate = false,
-                sourcemapFile = map_path(info.root),
+                -- Devbox caches live inside the project. Luau LSP prefixes
+                -- its watch glob with **/, which breaks absolute Unix paths.
+                sourcemapFile = vim.fs.relpath(info.root, path) or path,
             }
         end,
         on_attach = start_sourcemap,

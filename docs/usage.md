@@ -64,7 +64,7 @@ Windows 的 Tree-sitter 构建会通过 `CC` 使用已找到的 GCC / Clang，�
 
 若 Telescope 安装目录存在但核心文件 `lua/telescope/builtin/init.lua` 缺失，启动时会把旧目录移到 `stdpath('data')/bread-plugin-backups/`，再按锁文件重新安装。此时需要能访问 GitHub；仅运行 `:InstallTools` 不会重装 Neovim 插件。
 
-`:UpdateTools` 主动更新 Mason 管理的语言服务和调试器；完成后重启 Neovim。Luau LSP 至少使用 1.70.1，旧版本会在正常工具安装流程中升级，不会每次启动都追踪最新版。
+`:UpdateTools` 主动更新 Mason 管理的语言服务和调试器；完成后重启 Neovim。Luau LSP 至少使用 1.71.0，旧版本会在正常工具安装流程中升级，不会每次启动都追踪最新版。
 
 也可以先在外部终端执行安装脚本（不需要启动 Neovim）：
 
@@ -237,9 +237,11 @@ Rojo 的 `serve/build` 仍在外部终端操作，编辑器不启动 Studio 桥�
 
 ### Luau 新语法与路径别名
 
-两种模式都启用条件绑定语法和分析，支持 `if const`。旧版 Tree-sitter 可能仍会把 `const` 解析成错误节点，配置为这种情况补充了关键字高亮。诊断和跳转由 luau-lsp 提供。
+两种模式都使用 `vendor/luau` 中的语法编译 Tree-sitter 解析器，支持 `const`、条件绑定、只读表类型和显式泛型调用。旧解析器会在安装工具时自动升级。若当前会话已加载旧版，安装完成后重启 Neovim。
 
-EternalNight 将同一份 `src/alias.luau` 挂载为多个脚本树的 `.config`。配置读取 `aliases = {` 之后每行一条的静态映射，例如 `Shared = "@game/ReplicatedStorage/Shared",`，再用 Rojo 树中对应节点的 `$path` 生成缓存。项目模块不会被执行。不同子树使用不同配置、动态计算的别名和没有直接 `$path` 的目标不做转换。修改映射后重启 Neovim。
+Luau LSP 直接读取项目的 `.config.luau` 或 `.luaurc`。从 1.71.0 起，它可以通过 Rojo sourcemap 解析 `Shared = "@game/ReplicatedStorage/Shared"` 这样的链式别名。
+
+当 Roblox 项目的根目录 `.gitignore` 单独列出 `build/` 或 `/build/` 时，语言服务器会从索引中排除根目录下的构建副本，等首份 sourcemap 就绪或生成失败后再建立索引。大型目录仍需遍历，首次跳转请等索引完成。
 
 ## 🔧 支持的语言
 

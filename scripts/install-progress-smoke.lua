@@ -81,6 +81,7 @@ local function check()
 
     -- Drive the real parser installation callbacks without network or compilers.
     local installed, parser_done, installs = { 'lua' }, nil, 0
+    package.loaded['bread.luau_parser'] = { current = function() return true end, configure = function() end }
     package.loaded['nvim-treesitter'] = {
         setup = function() end,
         get_installed = function() return installed end,

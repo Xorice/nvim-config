@@ -13,7 +13,7 @@ if light then
     if path ~= '' then
         local result = vim.system({ path, '--version' }, { text = true }):wait(1500)
         local version = (result.stdout or ''):match('%d+%.%d+%.%d+')
-        if version and not vim.version.lt(version, '1.70.1') then M.luau = path end
+        if version and not vim.version.lt(version, '1.71.0') then M.luau = path end
     end
     if not M.luau then table.insert(M.packages, 'luau-lsp') end
     if vim.fn.executable('tree-sitter') == 0 then table.insert(M.packages, 'tree-sitter-cli') end
@@ -24,7 +24,7 @@ local function outdated_luau()
     local ok, receipt = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(path), '\n')) end)
     local id = ok and receipt.source and receipt.source.id or ''
     local version = id:match('@v?(%d+%.%d+%.%d+)$')
-    return not version or vim.version.lt(version, '1.70.1')
+    return not version or vim.version.lt(version, '1.71.0')
 end
 
 function M.ensure(callback, update)

@@ -3,7 +3,7 @@ vim.opt.runtimepath:prepend(vim.fn.getcwd())
 vim.env.BREAD_PROFILE = 'luau'
 local dir = vim.fn.tempname()
 vim.fn.mkdir(dir, 'p')
-vim.fn.writefile({ '#!/bin/sh', 'echo 1.70.1' }, dir .. '/luau-lsp')
+vim.fn.writefile({ '#!/bin/sh', 'echo 1.71.0' }, dir .. '/luau-lsp')
 vim.fn.writefile({ '#!/bin/sh', 'exit 0' }, dir .. '/tree-sitter')
 vim.fn.writefile({
     '#!/bin/sh',

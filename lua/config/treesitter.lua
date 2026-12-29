@@ -14,6 +14,11 @@ dependencies.setup()
 require('bread.startup').checkpoint()
 dependencies.parsers_ready = false
 treesitter.setup({})
+local luau = require('bread.luau_parser')
+vim.api.nvim_create_autocmd('User', {
+    group = vim.api.nvim_create_augroup('BreadLuauParser', { clear = true }),
+    pattern = 'TSUpdate', callback = luau.configure,
+})
 
 local function highlight(buf)
     -- Parsers may still be downloading on the first launch; retry after installation.
@@ -30,8 +35,14 @@ local function install_parsers()
     if installing then return end
     info.clear('Tree-sitter')
     dependencies.parsers_ready = false
-    local installed = treesitter.get_installed('parsers')
-    if vim.iter(dependencies.parsers):all(function(lang) return vim.tbl_contains(installed, lang) end) then
+    local function pending()
+        local installed = treesitter.get_installed('parsers')
+        return vim.tbl_filter(function(lang)
+            return not vim.tbl_contains(installed, lang) or (lang == 'luau' and not luau.current())
+        end, dependencies.parsers)
+    end
+    local requested = pending()
+    if #requested == 0 then
         dependencies.parsers_ready = true
         progress.clear('parsers')
         return
@@ -43,10 +54,7 @@ local function install_parsers()
         return
     end
     local function report()
-        local available, missing = treesitter.get_installed('parsers'), {}
-        for _, lang in ipairs(dependencies.parsers) do
-            if not vim.tbl_contains(available, lang) then missing[#missing + 1] = lang end
-        end
+        local missing = pending()
         local detail = #missing > 0 and 'pending: ' .. table.concat(missing, ', ', 1, math.min(2, #missing)) or ''
         if #missing > 2 then detail = detail .. ' +' .. (#missing - 2) end
         progress.update('parsers', #dependencies.parsers - #missing, detail)
@@ -60,7 +68,7 @@ local function install_parsers()
         vim.defer_fn(monitor, 200)
     end
     monitor()
-    treesitter.install(dependencies.parsers):await(function(err, success)
+    treesitter.install(requested, { force = true }):await(function(err, success)
         vim.schedule(function()
             watching = false
             installing = false

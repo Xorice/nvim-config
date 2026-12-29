@@ -53,7 +53,7 @@ nvim .
 
 在项目根目录运行 `git -C .devbox/nvim/config/bread-nvim pull --ff-only` 更新配置。旧版配置缺少精简模式时会暂停自动安装。请将 `/.devbox/` 加入项目的 `.gitignore`，清理目录前备份本地修改和撤销历史。示例使用 Rojo 7.7.1 和 Wally 0.3.2，首次解析后可将 `devbox.lock` 随项目提交。
 
-`BREAD_PROFILE=luau` 启用精简模式。仅自动安装 Luau 解析器，优先复用 PATH 中的 Tree-sitter CLI 和 luau-lsp 1.70.1 以上版本（含 1.70.1）。缺失时由 Mason 补装。精简模式跳过系统安装脚本、AI 和其他语言工具，调试插件首次使用时下载。退出 Devbox 后默认恢复完整模式。
+`BREAD_PROFILE=luau` 启用精简模式。仅自动安装 Luau 解析器，优先复用 PATH 中的 Tree-sitter CLI 和 luau-lsp 1.71.0 以上版本（含 1.71.0）。缺失时由 Mason 补装。精简模式跳过系统安装脚本、AI 和其他语言工具，调试插件首次使用时下载。退出 Devbox 后默认恢复完整模式。
 
 ## 常用操作
 

@@ -1,5 +1,5 @@
 -- nvim --headless -u NONE -l scripts/treesitter-smoke.lua
--- Downloads and builds Luau in a temporary directory; installed parsers stay intact.
+-- Builds Luau in a temporary directory; installed parsers stay intact.
 local path = debug.getinfo(1, 'S').source:sub(2)
 vim.opt.runtimepath:prepend(vim.fs.dirname(vim.fs.dirname(vim.fn.fnamemodify(path, ':p'))))
 vim.env.NVIM_NO_INSTALL = '1'
@@ -33,8 +33,20 @@ local function check()
     local library = vim.fs.joinpath(fixture, 'parser', 'luau.so')
     assert(vim.fn.filereadable(library) == 1, 'compiled parser missing')
     vim.treesitter.language.add('luau', { path = library })
-    local parser = vim.treesitter.get_string_parser('local value: number = 1', 'luau')
+    local parser = vim.treesitter.get_string_parser([[
+        local value: number = 1
+        export type Data = { read id: string, read tags: { read string }, read map: { read [string]: typeof(value) } }
+        type Key = | "a" | "b"
+        type Event<A... = ()> = { emit: (A...) -> () }
+        @native local function get<T...>(...: T...): T... return ... end
+        const function identity<T>(x: T): T return x end
+        const read = identity<<number>>(value)
+        if const item = find() then print(item) elseif local other = find() then print(other) end
+        while const nextItem = find() do print(nextItem) end
+    ]], 'luau')
     assert(not parser:parse()[1]:root():has_error(), 'built parser could not parse Luau')
+    assert(vim.treesitter.query.get('luau', 'highlights'))
+    assert(vim.treesitter.get_string_parser('const x = )', 'luau'):parse()[1]:root():has_error())
     vim.env.CC = 'custom-user-compiler'
     package.loaded['config.treesitter'] = nil
     require('config.treesitter')
@@ -56,5 +68,5 @@ if not ok then
     vim.api.nvim_err_writeln(err)
     vim.cmd('cquit 1')
 end
-print('PASS: real Luau download, compilation, parsing and explicit compiler override')
+print('PASS: Luau compilation, parsing, highlights and explicit compiler override')
 vim.cmd('qa!')
