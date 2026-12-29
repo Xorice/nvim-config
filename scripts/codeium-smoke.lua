@@ -41,8 +41,12 @@ local function check()
     assert(vim.tbl_contains(messages, 'Codeium.nvim: failed to download server'), 'download failure was lost')
     assert(not require('codeium').s:is_healthy(), 'failed download started the AI server')
     local sources = require('blink.cmp.config').sources.default
+    local luau = require('blink.cmp.config').sources.per_filetype.luau
+    assert(vim.tbl_contains(sources, 'codeium') and not vim.tbl_contains(luau, 'codeium'))
+    assert(config.options.virtual_text.enabled and config.options.virtual_text.idle_delay == 250)
     for _, name in ipairs({ 'lsp', 'path', 'snippets', 'buffer' }) do
         assert(vim.tbl_contains(sources, name), 'ordinary completion source missing: ' .. name)
+        assert(vim.tbl_contains(luau, name), 'Luau completion source missing: ' .. name)
     end
     local download = require('codeium.io').download
     for _, status in ipairs({ 200, 404 }) do

@@ -281,6 +281,9 @@ function M.setup_luau(caps)
             sync = not require('platform').light, override = syntax_flags },
     })
     vim.lsp.config('luau-lsp', {
+        -- Completion flushes pending edits immediately. Batch background
+        -- diagnostics, semantic tokens and document colors between requests.
+        flags = { debounce_text_changes = 500 },
         capabilities = vim.tbl_deep_extend('force', caps, {
             workspace = { didChangeWatchedFiles = { dynamicRegistration = true } },
             -- Override the plugin's push-diagnostics workaround: diagnostics
@@ -343,6 +346,7 @@ function M.setup_luau(caps)
     -- A .luaurc also occurs in standalone Luau projects. Keep Roblox globals
     -- out of these clients by starting the server without Roblox definitions.
     vim.lsp.config('luau_standard', {
+        flags = { debounce_text_changes = 500 },
         cmd = { luau, 'lsp', '--no-flags-enabled' },
         filetypes = { 'luau' }, capabilities = caps,
         init_options = { fflags = vim.tbl_extend('force', syntax_flags, { LuauSolverV2 = 'true' }) },

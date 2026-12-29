@@ -1,4 +1,7 @@
 local sources = { "lsp", "path", "snippets", "buffer" }
+-- Keep inline AI suggestions without a second full-buffer request
+-- from the completion menu on Luau files.
+local luau_sources = vim.list_slice(sources)
 -- Codeium uses gzip even on Windows. Basic completion remains available without it.
 vim.g.bread_codeium_enabled = not require('platform').light and vim.env.NVIM_NO_AI ~= '1'
     and vim.fn.executable('gzip') == 1 and vim.fn.executable('curl') == 1
@@ -29,6 +32,7 @@ if vim.g.bread_codeium_enabled then
         enable_cmp_source = true,
         virtual_text = {
             enabled = true,
+            idle_delay = 250,
             key_bindings = {
                 accept = "<C-f>",
                 next   = "<A-n>",
@@ -46,6 +50,7 @@ require("blink.cmp").setup {
     },
     sources = {
         default = sources,
+        per_filetype = { luau = luau_sources },
         providers = {
             codeium = {
                 name   = "codeium",

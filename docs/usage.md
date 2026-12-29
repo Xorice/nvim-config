@@ -178,6 +178,8 @@ NVIM_NO_INSTALL=1 NVIM_NO_BOOTSTRAP=1 NVIM_NO_AI=1 nvim --headless '+luafile scr
 
 ### AI 补全 (Codeium)
 
+停止输入 250 毫秒后请求行内建议。Luau 的补全菜单只使用 LSP、路径、代码片段和缓冲区词汇，避免重复请求 AI 建议。插入模式关闭光标拖尾。
+
 | 按键 | 功能 |
 |------|------|
 | `Ctrl+F` | 接受当前建议 |
@@ -236,6 +238,8 @@ Roblox API 定义和文档由 `luau-lsp.nvim` 下载、共享并更新缓存。R
 Rojo 的 `serve/build` 仍在外部终端操作，编辑器不启动 Studio 桥接。没有安装项目的 Rojo 工具时仍有 Roblox API 提示，实例树和项目路径提示需要可用的 sourcemap。验证 `project-smoke.lua` 需要 LÖVE 和项目可用的 Rojo（测试项目使用 Rokit 的 `rojo-rbx/rojo@7.7.1`）。
 
 ### Luau 新语法与路径别名
+
+连续输入时，Luau 语言服务的后台文本同步间隔设为 500 毫秒，用于减少诊断、语义高亮和颜色检测的重复计算。请求补全时 Neovim 会立即同步当前文本。
 
 两种模式都使用 `vendor/luau` 中的语法编译 Tree-sitter 解析器，支持 `const`、条件绑定、只读表类型和显式泛型调用。旧解析器会在安装工具时自动升级。若当前会话已加载旧版，安装完成后重启 Neovim。
 
